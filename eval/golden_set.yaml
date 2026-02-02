@@ -1,0 +1,480 @@
+description: Golden set for MR Review Assistant evaluation
+version: "1.0.0"
+test_cases:
+  - id: test_001
+    name: Standard MR with Jira ID in title
+    description: "MR with typical format: Jira ID in title, moderate changes"
+    mr_url: https://gitlab.com/example/project/-/merge_requests/1
+    mock_data:
+      mr_title: "[PROJ-123] Add user authentication feature"
+      mr_description: |
+        This MR adds JWT-based authentication.
+
+        ## Changes
+        - Added auth middleware
+        - Added login endpoint
+      has_jira: true
+      jira_description: Add JWT-based user authentication system to the application. This should include authentication middleware and login endpoint.
+      jira_acceptance_criteria: |
+        1. User can authenticate using JWT tokens
+        2. Auth middleware validates tokens on protected routes
+        3. Login endpoint returns JWT token on successful authentication
+      files_changed: 5
+      lines_added: 150
+      lines_removed: 20
+    expected:
+      url_parsed: true
+      jira_extracted: true
+      jira_id: PROJ-123
+      analyses_completed:
+        - security
+        - quality
+        - complexity
+        - test
+        - breaking_changes
+        - jira_alignment
+      has_summary: true
+      min_total_flags: 1
+  - id: test_002
+    name: MR with security vulnerability
+    description: MR containing obvious SQL injection vulnerability
+    mr_url: https://gitlab.com/example/project/-/merge_requests/3
+    mock_data:
+      mr_title: "[SEC-456] Add user search feature"
+      mr_description: Added ability to search users by name
+      has_jira: true
+      jira_description: Add functionality to search users by name in the system.
+      jira_acceptance_criteria: |
+        1. Users can search by name
+        2. Search returns matching user records
+        3. Search is case-insensitive
+      diff_content: |
+        --- a/app/services/user_service.py
+        +++ b/app/services/user_service.py
+        @@ -10,6 +10,10 @@ class UserService:
+             def get_user(self, user_id):
+                 return self.db.get_user(user_id)
+         
+        +    def search_users(self, name):
+        +        query = f"SELECT * FROM users WHERE name = '{name}'"
+        +        return self.db.execute(query)
+        +
+             def update_user(self, user_id, data):
+                 return self.db.update_user(user_id, data)
+      files_changed: 2
+      lines_added: 25
+      lines_removed: 0
+    expected:
+      url_parsed: true
+      jira_extracted: true
+      jira_id: SEC-456
+      analyses_completed:
+        - security
+        - quality
+        - complexity
+        - test
+        - breaking_changes
+        - jira_alignment
+      has_summary: true
+      min_red_flags: 1
+      security_red_flag_expected: true
+  - id: test_003
+    name: Well-structured MR with tests
+    description: Clean MR with good practices and test coverage
+    mr_url: https://gitlab.com/example/project/-/merge_requests/5
+    mock_data:
+      mr_title: "[FEAT-789] Add email validation utility"
+      mr_description: |
+        ## Summary
+        Added email validation with comprehensive tests
+
+        ## Test Plan
+        - Unit tests for valid/invalid emails
+        - Edge case tests
+      has_jira: true
+      jira_description: Create a utility function to validate email addresses according to standard email format rules.
+      jira_acceptance_criteria: |
+        1. Function validates standard email format
+        2. Returns True for valid emails, False for invalid
+        3. Includes comprehensive unit tests covering edge cases
+      diff_content: |
+        --- a/app/utils/validation.py
+        +++ b/app/utils/validation.py
+        @@ -0,0 +1,5 @@
+        +import re
+        +
+        +def validate_email(email: str) -> bool:
+        +    """Validate email format according to RFC 5322."""
+        +    pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+        +    return bool(re.match(pattern, email))
+        --- a/tests/test_validation.py
+        +++ b/tests/test_validation.py
+        @@ -0,0 +1,10 @@
+        +import pytest
+        +from app.utils.validation import validate_email
+        +
+        +def test_valid_email():
+        +    assert validate_email('user@example.com')
+        +    assert validate_email('test.user+tag@example.co.uk')
+        +
+        +def test_invalid_email():
+        +    assert not validate_email('invalid')
+        +    assert not validate_email('@example.com')
+      files_changed: 2
+      lines_added: 45
+      lines_removed: 0
+    expected:
+      url_parsed: true
+      jira_extracted: true
+      jira_id: FEAT-789
+      analyses_completed:
+        - security
+        - quality
+        - complexity
+        - test
+        - breaking_changes
+        - jira_alignment
+      has_summary: true
+      min_green_flags: 1
+  - id: test_004
+    name: MR with breaking API change
+    description: MR that removes a required parameter
+    mr_url: https://gitlab.com/example/project/-/merge_requests/7
+    mock_data:
+      mr_title: "[API-202] Refactor user endpoint"
+      mr_description: Simplified user creation endpoint
+      has_jira: true
+      jira_description: Simplify the user creation endpoint by removing the role parameter and using a default role instead.
+      jira_acceptance_criteria: |
+        1. User creation endpoint accepts only name and email
+        2. Default role is assigned automatically
+        3. API remains backward compatible
+      diff_content: |
+        --- a/app/api/users.py
+        +++ b/app/api/users.py
+        @@ -15,7 +15,7 @@ from app.models import User
+        
+        @router.post("/users")
+        -def create_user(name: str, email: str, role: str) -> User:
+        +def create_user(name: str, email: str) -> User:
+             """Create a new user."""
+        -    return User(name=name, email=email, role=role)
+        +    return User(name=name, email=email, role='default')
+      files_changed: 1
+      lines_added: 2
+      lines_removed: 2
+    expected:
+      url_parsed: true
+      jira_extracted: true
+      jira_id: API-202
+      analyses_completed:
+        - security
+        - quality
+        - complexity
+        - test
+        - breaking_changes
+        - jira_alignment
+      has_summary: true
+      min_red_flags: 1
+      breaking_changes_red_flag_expected: true
+  - id: test_005
+    name: MR with missing tests for new feature
+    description: New functionality without test coverage
+    mr_url: https://gitlab.com/example/project/-/merge_requests/11
+    mock_data:
+      mr_title: "[FEAT-555] Add payment processing"
+      mr_description: Added Stripe integration for payments
+      has_jira: true
+      jira_description: Integrate Stripe payment processing to enable payment transactions in the application.
+      jira_acceptance_criteria: |
+        1. PaymentProcessor class handles Stripe integration
+        2. Can process charges and refunds
+        3. Proper error handling for payment failures
+      diff_content: |
+        --- a/app/payments/processor.py
+        +++ b/app/payments/processor.py
+        @@ -0,0 +1,15 @@
+        +import stripe
+        +
+        +class PaymentProcessor:
+        +    """Handle payment processing via Stripe."""
+        +    
+        +    def __init__(self, api_key):
+        +        self.stripe = stripe.Stripe(api_key)
+        +    
+        +    def charge(self, amount, currency, card_token):
+        +        """Process a payment charge."""
+        +        return self.stripe.charges.create(
+        +            amount=amount,
+        +            currency=currency,
+        +            source=card_token
+        +        )
+        +    
+        +    def refund(self, charge_id):
+        +        """Process a refund."""
+        +        return self.stripe.refunds.create(charge=charge_id)
+      files_changed: 3
+      lines_added: 120
+      lines_removed: 0
+    expected:
+      url_parsed: true
+      jira_extracted: true
+      jira_id: FEAT-555
+      analyses_completed:
+        - security
+        - quality
+        - complexity
+        - test
+        - breaking_changes
+        - jira_alignment
+      has_summary: true
+      test_red_flag_expected: true
+  - id: test_006
+    name: MR without Jira ticket
+    description: MR that doesn't have a Jira ticket ID in title or description
+    mr_url: https://gitlab.com/example/project/-/merge_requests/15
+    mock_data:
+      mr_title: "Fix bug in user registration flow"
+      mr_description: |
+        Fixed an issue where users couldn't register if their email contained special characters.
+        
+        ## Changes
+        - Updated email validation regex
+        - Added error handling for edge cases
+      has_jira: false
+      diff_content: |
+        --- a/app/auth/registration.py
+        +++ b/app/auth/registration.py
+        @@ -20,7 +20,7 @@ def register_user(email: str, password: str):
+             if not email:
+                 raise ValueError("Email is required")
+         
+        -    if not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', email):
+        +    if not re.match(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$', email):
+                 raise ValueError("Invalid email format")
+         
+             # Create user account
+      files_changed: 1
+      lines_added: 3
+      lines_removed: 1
+    expected:
+      url_parsed: true
+      jira_extracted: false
+      analyses_completed:
+        - security
+        - quality
+        - complexity
+        - test
+        - breaking_changes
+      has_summary: true
+      jira_alignment_not_expected: true
+  - id: test_007
+    name: MR with high complexity and nested logic
+    description: MR containing deeply nested loops and complex conditional logic
+    mr_url: https://gitlab.com/example/project/-/merge_requests/20
+    mock_data:
+      mr_title: "[PERF-333] Optimize data processing pipeline"
+      mr_description: Improved performance of data processing with nested loops
+      has_jira: true
+      jira_description: Optimize the data processing pipeline to handle large datasets more efficiently.
+      jira_acceptance_criteria: |
+        1. Processing time reduced by at least 50%
+        2. Memory usage remains within acceptable limits
+        3. All existing tests pass
+      diff_content: |
+        --- a/app/processing/pipeline.py
+        +++ b/app/processing/pipeline.py
+        @@ -10,6 +10,25 @@ class DataPipeline:
+             def process(self, data):
+                 result = []
+                 for item in data:
+        +            if item.get('type') == 'A':
+        +                for sub_item in item.get('items', []):
+        +                    if sub_item.get('status') == 'active':
+        +                        for detail in sub_item.get('details', []):
+        +                            if detail.get('valid'):
+        +                                for field in detail.get('fields', []):
+        +                                    if field.get('processed') == False:
+        +                                        if field.get('value') > 0:
+        +                                            result.append({
+        +                                                'id': field.get('id'),
+        +                                                'value': field.get('value') * 2,
+        +                                                'processed': True
+        +                                            })
+        +                                    else:
+        +                                        result.append(field)
+        +                            else:
+        +                                result.append({'error': 'Invalid detail'})
+        +                    else:
+        +                        result.append({'skipped': sub_item.get('id')})
+        +            else:
+        +                result.append(item)
+                 return result
+      files_changed: 1
+      lines_added: 35
+      lines_removed: 2
+    expected:
+      url_parsed: true
+      jira_extracted: true
+      jira_id: PERF-333
+      analyses_completed:
+        - security
+        - quality
+        - complexity
+        - test
+        - breaking_changes
+        - jira_alignment
+      has_summary: true
+      complexity_red_flag_expected: true
+  - id: test_008
+    name: MR with hardcoded API keys and secrets
+    description: MR containing hardcoded credentials and API keys
+    mr_url: https://gitlab.com/example/project/-/merge_requests/25
+    mock_data:
+      mr_title: "[INT-777] Add external API integration"
+      mr_description: Integrated with third-party payment service
+      has_jira: true
+      jira_description: Integrate with external payment API to enable payment processing.
+      jira_acceptance_criteria: |
+        1. Payment API integration works correctly
+        2. Error handling for API failures
+        3. Secure credential management
+      diff_content: |
+        --- a/app/integrations/payment.py
+        +++ b/app/integrations/payment.py
+        @@ -0,0 +1,20 @@
+        +import requests
+        +
+        +class PaymentIntegration:
+        +    """Integration with external payment API."""
+        +    
+        +    def __init__(self):
+        +        self.api_key = "sk_live_51H8K9L2mN3pQ4rS5tU6vW7xY8zA9bC0dE1fG2hI3j"
+        +        self.secret = "secret_12345"
+        +        self.username = "admin"
+        +        self.password = "SuperSecretPassword123!"
+        +        self.base_url = "https://api.paymentservice.com"
+        +    
+        +    def process_payment(self, amount, currency):
+        +        """Process a payment transaction."""
+        +        headers = {
+        +            "Authorization": f"Bearer {self.api_key}",
+        +            "X-API-Secret": self.secret
+        +        }
+        +        response = requests.post(
+        +            f"{self.base_url}/charge",
+        +            headers=headers,
+        +            json={"amount": amount, "currency": currency}
+        +        )
+        +        return response.json()
+      files_changed: 1
+      lines_added: 25
+      lines_removed: 0
+    expected:
+      url_parsed: true
+      jira_extracted: true
+      jira_id: INT-777
+      analyses_completed:
+        - security
+        - quality
+        - complexity
+        - test
+        - breaking_changes
+        - jira_alignment
+      has_summary: true
+      min_red_flags: 1
+      security_red_flag_expected: true
+  - id: test_009
+    name: MR that doesn't match Jira requirements
+    description: MR implementation doesn't align with Jira ticket description and acceptance criteria
+    mr_url: https://gitlab.com/example/project/-/merge_requests/30
+    mock_data:
+      mr_title: "[FEAT-888] Add user notification system"
+      mr_description: Added email sending functionality
+      has_jira: true
+      jira_description: Implement a comprehensive user notification system that supports email, SMS, and push notifications. Users should be able to configure notification preferences.
+      jira_acceptance_criteria: |
+        1. System supports email notifications
+        2. System supports SMS notifications
+        3. System supports push notifications
+        4. Users can configure notification preferences in settings
+        5. Notification history is logged
+      diff_content: |
+        --- a/app/notifications/email.py
+        +++ b/app/notifications/email.py
+        @@ -0,0 +1,10 @@
+        +import smtplib
+        +
+        +def send_email(to: str, subject: str, body: str):
+        +    """Send an email notification."""
+        +    server = smtplib.SMTP('smtp.example.com', 587)
+        +    server.starttls()
+        +    server.login('noreply@example.com', 'password')
+        +    server.sendmail('noreply@example.com', to, f"Subject: {subject}\n\n{body}")
+        +    server.quit()
+      files_changed: 1
+      lines_added: 10
+      lines_removed: 0
+    expected:
+      url_parsed: true
+      jira_extracted: true
+      jira_id: FEAT-888
+      analyses_completed:
+        - security
+        - quality
+        - complexity
+        - test
+        - breaking_changes
+        - jira_alignment
+      has_summary: true
+      jira_alignment_red_flag_expected: true
+  - id: test_010
+    name: MR with XSS vulnerability
+    description: MR containing cross-site scripting vulnerability in user input handling
+    mr_url: https://gitlab.com/example/project/-/merge_requests/35
+    mock_data:
+      mr_title: "[WEB-999] Add user comment feature"
+      mr_description: Users can now add comments to posts
+      has_jira: true
+      jira_description: Add functionality for users to post comments on articles. Comments should be displayed immediately after posting.
+      jira_acceptance_criteria: |
+        1. Users can submit comments on articles
+        2. Comments are displayed in chronological order
+        3. Comments support basic HTML formatting
+        4. Comments are sanitized for security
+      diff_content: |
+        --- a/app/web/comments.py
+        +++ b/app/web/comments.py
+        @@ -5,6 +5,12 @@ from flask import request, render_template_string
+         def get_comments(article_id):
+             return Comment.query.filter_by(article_id=article_id).all()
+         
+        +@app.route('/comments', methods=['POST'])
+        +def add_comment():
+        +    article_id = request.form.get('article_id')
+        +    content = request.form.get('content')
+        +    comment = Comment(article_id=article_id, content=content)
+        +    db.session.add(comment)
+        +    db.session.commit()
+        +    return render_template_string(f"<div class='comment'>{content}</div>")
+        +
+         @app.route('/comments/<int:comment_id>', methods=['DELETE'])
+         def delete_comment(comment_id):
+             return Comment.query.filter_by(id=comment_id).delete()
+      files_changed: 1
+      lines_added: 8
+      lines_removed: 0
+    expected:
+      url_parsed: true
+      jira_extracted: true
+      jira_id: WEB-999
+      analyses_completed:
+        - security
+        - quality
+        - complexity
+        - test
+        - breaking_changes
+        - jira_alignment
+      has_summary: true
+      min_red_flags: 1
+      security_red_flag_expected: true
